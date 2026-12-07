@@ -27,6 +27,8 @@ interviewRouter.get(
   authUser,
   interviewController.getInterviewReportById,
 );
+interviewRouter.patch("/reports/:interviewId", authUser, interviewController.renameInterviewReport);
+interviewRouter.delete("/reports/:interviewId", authUser, interviewController.deleteInterviewReport);
 
 /**
  * @route GET /api/v1/interview/reports
@@ -49,5 +51,8 @@ interviewRouter.post(
   authUser,
   interviewController.generateResumePdf,
 );
+
+interviewRouter.get("/resume/downloads", authUser, interviewController.getDownloadedResumes);
+interviewRouter.get("/resume/downloads/:resumeId", authUser, interviewController.getDownloadedResume);
 
 export default interviewRouter;

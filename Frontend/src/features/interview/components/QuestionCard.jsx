@@ -1,48 +1,17 @@
-import React,{useState} from 'react'
+import Icon from "../../../components/Icon.jsx";
 
-const QuestionCard = ({ item, index }) => {
-  const [open, setOpen] = useState(false);
+export default function QuestionCard({ item, index }) {
   return (
-    <div className="q-card">
-      <div className="q-card__header" onClick={() => setOpen((o) => !o)}>
-        <span className="q-card__index">Q{index + 1}</span>
-        <p className="q-card__question">{item.question}</p>
-        <span
-          className={`q-card__chevron ${open ? "q-card__chevron--open" : ""}`}
-        >
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <polyline points="6 9 12 15 18 9" />
-          </svg>
-        </span>
+    <details className="question-card">
+      <summary>
+        <span className="question-card__index">Q{index + 1}</span>
+        <span>{item.question}</span>
+        <Icon className="question-card__chevron" name="chevron" size={18} />
+      </summary>
+      <div className="question-card__body">
+        <div><h3>What the interviewer is assessing</h3><p>{item.intention}</p></div>
+        <div><h3>Model answer</h3><p>{item.answer}</p></div>
       </div>
-      {open && (
-        <div className="q-card__body">
-          <div className="q-card__section">
-            <span className="q-card__tag q-card__tag--intention">
-              Intention
-            </span>
-            <p>{item.intention}</p>
-          </div>
-          <div className="q-card__section">
-            <span className="q-card__tag q-card__tag--answer">
-              Model Answer
-            </span>
-            <p>{item.answer}</p>
-          </div>
-        </div>
-      )}
-    </div>
+    </details>
   );
 }
-
-export default QuestionCard

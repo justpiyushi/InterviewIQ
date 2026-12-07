@@ -1,114 +1,65 @@
-import * as interviewAPI from "../services/interview.api.js";
-import { useContext, useEffect } from "react";
-import { InterviewContext } from "../Interview.context.jsx";
+import { useEffect, useState } from "react";
 import { useParams } from "react-router";
+import * as interviewAPI from "../services/interview.api.js";
+import { downloadPdf } from "../services/resumeFiles.js";
 
-export const useInterview = () => {
-  const context = useContext(InterviewContext);
+export function useInterview() {
   const { interviewId } = useParams();
-
-  if (!context)
-    throw new Error("useInterview must be used within InterviewProvider");
-
-  const { loading, setLoading, report, setReport, reports, setReports } =
-    useContext(InterviewContext);
-
-  const generateReport = async ({
-    jobDescription,
-    selfDescription,
-    resume,
-  }) => {
-    setLoading(true);
-    let response = null;
-
-    try {
-      response = await interviewAPI.generateInterviewReport({
-        jobDescription,
-        selfDescription,
-        resume,
-      });
-      setReport(response.interviewReport);
-    } catch (error) {
-      console.log(error);
-    } finally {
-      setLoading(false);
-    }
-
-    return response.data.interviewReport;
-  };
-
-  const getReportById = async (interviewId) => {
-    setLoading(true);
-    let response = null;
-
-    try {
-      response = await interviewAPI.getInterviewReportById(interviewId);
-      setReport(response.data.interviewReport);
-    } catch (error) {
-      console.log(error);
-    } finally {
-      setLoading(false);
-    }
-    return response.data.interviewReport;
-  };
-
-  const getAllReports = async () => {
-    setLoading(true);
-    let response = null;
-
-    try {
-      response = await interviewAPI.getAllInterviewReports();
-      setReports(response.interviewReports);
-    } catch (error) {
-      console.log(error);
-    } finally {
-      setLoading(false);
-    }
-
-    return response.interviewReports;
-  };
-
-  const getResumePdf = async (interviewReportId) => {
-    setLoading(true);
-    let response = null;
-    try {
-      const response = await interviewAPI.generateResumePdf({
-        interviewReportId,
-      });
-
-      const url = window.URL.createObjectURL(
-        new Blob([response], { type: "application/pdf" }),
-      );
-      const link = document.createElement("a");
-      link.href = url;
-      link.setAttribute("download", `resume_${interviewReportId}.pdf`);
-      document.body.appendChild(link);
-      link.click();
-
-      window.URL.revokeObjectURL(url);
-      link.remove();
-    } catch (error) {
-      console.log(error);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState(null);
+  const current = result?.id === interviewId && result?.attempt === attempt ? result : null;
 
   useEffect(() => {
-    if (interviewId) {
-      getReportById(interviewId);
-    } else {
-      getAllReports();
-    }
-  }, [interviewId]);
+    const controller = new AbortController();
+    const { signal } = controller;
+
+    const request = interviewId
+      ? interviewAPI.getInterviewReportById(interviewId, signal)
+      : interviewAPI.getAllInterviewReports(signal);
+
+    request
+      .then((data) => {
+        if (!signal.aborted) setResult({ id: interviewId, attempt, data });
+      })
+      .catch((error) => {
+        if (!signal.aborted) setResult({ id: interviewId, attempt, error });
+      });
+
+    return () => controller.abort();
+  }, [interviewId, attempt]);
+
+  function updateReports(update) {
+    setResult((previous) => {
+      if (!previous?.data?.interviewReports) return previous;
+      return { ...previous, data: { ...previous.data, interviewReports: update(previous.data.interviewReports) } };
+    });
+  }
+
+  async function renameReport(reportId, title) {
+    const { interviewReport } = await interviewAPI.renameInterviewReport(reportId, title);
+    updateReports((reports) => reports.map((report) =>
+      report._id === reportId ? { ...report, title: interviewReport.title } : report,
+    ));
+  }
+
+  async function deleteReport(reportId) {
+    await interviewAPI.deleteInterviewReport(reportId);
+    updateReports((reports) => reports.filter((report) => report._id !== reportId));
+  }
 
   return {
-    loading,
-    report,
-    reports,
-    generateReport,
-    getAllReports,
-    getReportById,
-    getResumePdf,
+    loading: !current,
+    error: current?.error,
+    report: current?.data?.interviewReport,
+    reports: current?.data?.interviewReports ?? [],
+    renameReport,
+    deleteReport,
+    retry: () => setAttempt((previous) => previous + 1),
   };
-};
+}
+
+export async function downloadResume(interviewReportId) {
+  const pdf = await interviewAPI.generateResumePdf({ interviewReportId });
+  const filename = `resume_${interviewReportId}.pdf`;
+  downloadPdf(pdf, filename);
+}

@@ -4,6 +4,23 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/InterviewIQ.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta id="theme-light" name="theme-color" content="#f3f6fc" media="(prefers-color-scheme: light)" />
+    <meta id="theme-dark" name="theme-color" content="#0d1424" media="(prefers-color-scheme: dark)" />
+    <script>
+      try {
+        const theme = localStorage.getItem("interviewiq-theme");
+        if (theme === "light" || theme === "dark") {
+          document.documentElement.dataset.theme = theme;
+          document.getElementById("theme-light").media = theme === "light" ? "all" : "not all";
+          document.getElementById("theme-dark").media = theme === "dark" ? "all" : "not all";
+        }
+      } catch {
+        // System appearance is available when storage is blocked.
+      }
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..800&amp;display=swap" />
     <title>InterviewIQ</title>
   </head>
   <body>

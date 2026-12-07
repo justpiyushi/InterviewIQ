@@ -90,8 +90,7 @@ async function generateInterviewReport({
   selfDescription,
   jobDescription,
 }) {
-  try {
-    const prompt = `You are an experienced technical interviewer.
+  const prompt = `You are an experienced technical interviewer.
 
 Analyze the candidate's resume, self-description and job description.
 
@@ -135,18 +134,15 @@ Self Description: ${selfDescription}
 Job Description: ${jobDescription}
         `;
 
-    const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
-      contents: prompt,
-      config: {
-        responseMimeType: "application/json",
-        responseSchema: jsonSchema,
-      },
-    });
-    return JSON.parse(response.text);
-  } catch (error) {
-    console.log(error);
-  }
+  const response = await ai.models.generateContent({
+    model: "gemini-3.6-flash",
+    contents: prompt,
+    config: {
+      responseMimeType: "application/json",
+      responseSchema: jsonSchema,
+    },
+  });
+  return interviewReportSchema.parse(JSON.parse(response.text));
 }
 
 async function generateResumePDF({ resume, selfDescription, jobDescription }) {
@@ -173,7 +169,7 @@ async function generateResumePDF({ resume, selfDescription, jobDescription }) {
 
   try {
     const response = await ai.models.generateContent({
-      model: "gemini-3-flash-preview",
+      model: "gemini-3.6-flash",
       contents: prompt,
       config: {
         responseMimeType: "application/json",

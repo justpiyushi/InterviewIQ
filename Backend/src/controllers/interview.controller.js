@@ -1,11 +1,14 @@
+import { isObjectIdOrHexString } from "mongoose";
 import InterviewReport from "../models/interviewReport.model.js";
+import DownloadedResume from "../models/downloadedResume.model.js";
 // IMPORT THE PURE VERSION TO AVOID THE ENOENT PATH BUG
 import pdfParse from "pdf-parse/lib/pdf-parse.js";
 import {
   generateInterviewReport,
   generateResumePDF,
 } from "../services/ai.service.js";
-import fs from "fs";
+
+const resumeFields = "_id interviewId title filename downloadedAt";
 
 export const getInterviewReport = async (req, res) => {
   try {
@@ -39,6 +42,13 @@ export const getInterviewReport = async (req, res) => {
   } catch (error) {
     console.error(error);
 
+    if (error?.status === 503) {
+      return res.status(503).json({
+        success: false,
+        message: "The AI service is temporarily unavailable. Please try again shortly.",
+      });
+    }
+
     return res.status(500).json({
       success: false,
       message: error.message,
@@ -50,7 +60,9 @@ export const getInterviewReportById = async (req, res) => {
   try {
     const { interviewId } = req.params;
 
-    const interviewReport = await InterviewReport.findById(interviewId);
+    const interviewReport = isObjectIdOrHexString(interviewId)
+      ? await InterviewReport.findOne({ _id: interviewId, user: req.user._id })
+      : null;
 
     if (!interviewReport) {
       return res.status(404).json({
@@ -96,6 +108,32 @@ export const getAllInterviewReportsByUser = async (req, res) => {
   }
 };
 
+export const renameInterviewReport = async (req, res) => {
+  const { interviewId } = req.params;
+  if (!isObjectIdOrHexString(interviewId)) return res.status(404).json({ message: "Interview report not found." });
+
+  const title = typeof req.body?.title === "string" ? req.body.title.trim() : "";
+  if (!title) return res.status(400).json({ message: "Enter a plan name." });
+
+  const interviewReport = await InterviewReport.findOneAndUpdate(
+    { _id: interviewId, user: req.user._id },
+    { $set: { title } },
+    { returnDocument: "after", runValidators: true },
+  ).select("title");
+
+  if (!interviewReport) return res.status(404).json({ message: "Interview report not found." });
+  return res.json({ interviewReport });
+};
+
+export const deleteInterviewReport = async (req, res) => {
+  const { interviewId } = req.params;
+  if (!isObjectIdOrHexString(interviewId)) return res.status(404).json({ message: "Interview report not found." });
+
+  const { deletedCount } = await InterviewReport.deleteOne({ _id: interviewId, user: req.user._id });
+  if (!deletedCount) return res.status(404).json({ message: "Interview report not found." });
+  return res.sendStatus(204);
+};
+
 /**
  * @description Controller to generate resume PDF based on user self description, resume and job description
  */
@@ -104,28 +142,63 @@ export const generateResumePdf = async (req, res) => {
   const { interviewReportId } = req.params;
 
   try {
-    const interviewReport = await InterviewReport.findById(interviewReportId);
+    const interviewReport = isObjectIdOrHexString(interviewReportId)
+      ? await InterviewReport.findOne({ _id: interviewReportId, user: req.user._id })
+      : null;
 
     if (!interviewReport)
       return res.status(404).json({
         message: "Interview report not found",
       });
 
-    const { resume, jobDescription, selfDescription } = interviewReport;
+    const { _id, resume, jobDescription, selfDescription, title } = interviewReport;
     const pdfBuffer = await generateResumePDF({
       resume,
       selfDescription,
       jobDescription,
     });
 
-    res.setHeader("Content-Type", "application/pdf");
-    res.setHeader(
-      "Content-Disposition",
-      `attachment; filename="resume_${interviewReportId}.pdf"`,
-    );
+    if (!pdfBuffer?.length) {
+      return res.status(502).json({ message: "The resume PDF could not be generated." });
+    }
 
-    res.send(pdfBuffer);
+    const pdf = Buffer.from(pdfBuffer);
+    const filename = `resume_${_id}.pdf`;
+    await DownloadedResume.create({ user: req.user._id, interviewId: _id, title, filename, pdf });
+    return sendResumePdf(res, filename, pdf, "attachment");
   } catch (error) {
-    console.log(error);
+    console.error(error);
+    return res.status(500).json({ message: "The resume PDF could not be saved." });
   }
+};
+
+function sendResumePdf(res, filename, pdf, disposition) {
+  return res
+    .set("Cache-Control", "private, no-store")
+    .set("Content-Disposition", `${disposition}; filename="${filename}"`)
+    .type("application/pdf")
+    .send(pdf);
+}
+
+export const getDownloadedResumes = async (req, res) => {
+  const resumes = await DownloadedResume.find({ user: req.user._id })
+    .select(resumeFields)
+    .sort({ downloadedAt: -1 })
+    .lean();
+
+  return res.set("Cache-Control", "private, no-store").json({ resumes });
+};
+
+export const getDownloadedResume = async (req, res) => {
+  const { resumeId } = req.params;
+  const includePdf = req.query.format === "pdf";
+  const resume = isObjectIdOrHexString(resumeId)
+    ? await DownloadedResume.findOne({ _id: resumeId, user: req.user._id })
+      .select(includePdf ? "filename pdf" : resumeFields)
+    : null;
+
+  if (!resume) return res.status(404).json({ message: "Saved resume not found." });
+  if (includePdf) return sendResumePdf(res, resume.filename, resume.pdf, "inline");
+
+  return res.set("Cache-Control", "private, no-store").json({ resume });
 };

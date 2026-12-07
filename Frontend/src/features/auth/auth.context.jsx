@@ -1,33 +1,25 @@
-import { createContext, useState, useEffect } from "react";
-import * as authAPI from "./services/auth.api.js";
+import { useEffect, useState } from "react";
+import { AuthContext } from "./authContext.js";
+import { getProfile } from "./services/auth.api.js";
 
-export const AuthContext = createContext();
-
-const AuthProvider = ({ children }) => {
+export default function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const fetchProfile = async () => {
-      try {
-        const response = await authAPI.getProfile();
-        setUser(response.data.user);
-      } catch (error) {
-        console.log(error);
-        setUser(null);
-      } finally {
-        setLoading(false);
-      }
-    };
+    let active = true;
 
-    fetchProfile();
-  }, [setLoading, setUser]);
+    getProfile()
+      .then((profile) => { if (active) setUser(profile.user); })
+      .catch(() => { if (active) setUser(null); })
+      .finally(() => { if (active) setLoading(false); });
+
+    return () => { active = false; };
+  }, []);
 
   return (
-    <AuthContext.Provider value={{ user, loading, setLoading, setUser }}>
+    <AuthContext.Provider value={{ user, loading, setUser }}>
       {children}
     </AuthContext.Provider>
   );
-};
-
-export default AuthProvider;
+}

@@ -1,50 +1,21 @@
-import axios from "axios";
+import { request } from "../../../services/api.js";
 
-const api = axios.create({
-  baseURL: "http://localhost:3000/api/v1",
-  withCredentials: true,
-});
+const authPath = "/api/v1/auth";
 
-export const register = async ({ username, email, password }) => {
-  try {
-    const response = await api.post("/auth/register", {
-      username,
-      email,
-      password,
-    });
+async function submit(path, credentials) {
+  const response = await request(`${authPath}/${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(credentials),
+  });
+  return response.json();
+}
 
-    return response.data;
-  } catch (error) {
-    console.log(error);
-  }
-};
+export const register = (credentials) => submit("register", credentials);
+export const login = (credentials) => submit("login", credentials);
+export const logout = () => request(`${authPath}/logout`);
 
-export const login = async ({ email, password }) => {
-  try {
-    const response = await api.post("/auth/login", {
-      email,
-      password,
-    });
-
-    return response;
-  } catch (error) {
-    console.log(error);
-  }
-};
-
-export const logout = async () => {
-  try {
-    await api.get("/auth/logout", {});
-  } catch (error) {
-    console.log(error);
-  }
-};
-
-export const getProfile = async () => {
-  try {
-    const response = await api.get("/auth/profile", {});
-    return response;
-  } catch (error) {
-    console.log(error);
-  }
-};
+export async function getProfile() {
+  const response = await request(`${authPath}/profile`);
+  return response.json();
+}

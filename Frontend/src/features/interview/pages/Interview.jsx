@@ -1,237 +1,155 @@
-import React, { useState, useEffect } from "react";
-import "../style/interview.style.scss";
-import { useInterview } from "../hooks/useInterview.js";
-import { useNavigate, useParams } from "react-router";
+import { useEffect, useState } from "react";
+import { Link, useParams } from "react-router";
+import Icon from "../../../components/Icon.jsx";
+import Status from "../../../components/Status.jsx";
+import Workspace from "../../../components/Workspace.jsx";
 import QuestionCard from "../components/QuestionCard.jsx";
+import Score from "../components/Score.jsx";
+import { downloadResume, useInterview } from "../hooks/useInterview.js";
+import "../style/interview.style.scss";
 
-const NAV_ITEMS = [
-  {
-    id: "technical",
-    label: "Technical Questions",
-    icon: (
-      <svg
-        xmlns="http://www.w3.org/2000/svg"
-        width="16"
-        height="16"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <polyline points="16 18 22 12 16 6" />
-        <polyline points="8 6 2 12 8 18" />
-      </svg>
-    ),
-  },
-  {
-    id: "behavioral",
-    label: "Behavioral Questions",
-    icon: (
-      <svg
-        xmlns="http://www.w3.org/2000/svg"
-        width="16"
-        height="16"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-      </svg>
-    ),
-  },
-  {
-    id: "roadmap",
-    label: "Road Map",
-    icon: (
-      <svg
-        xmlns="http://www.w3.org/2000/svg"
-        width="16"
-        height="16"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <polygon points="3 11 22 2 13 21 11 13 3 11" />
-      </svg>
-    ),
-  },
+const sections = [
+  { id: "technical", label: "Technical questions", icon: "code" },
+  { id: "behavioral", label: "Behavioral questions", icon: "chat" },
+  { id: "roadmap", label: "Preparation roadmap", icon: "route" },
 ];
 
-// ── Sub-components ────────────────────────────────────────────────────────────
-
-
-const RoadMapDay = ({ day }) => (
-  <div className="roadmap-day">
-    <div className="roadmap-day__header">
-      <span className="roadmap-day__badge">Day {day.day}</span>
-      <h3 className="roadmap-day__focus">{day.focus}</h3>
-    </div>
-    <ul className="roadmap-day__tasks">
-      {day.tasks.map((task, i) => (
-        <li key={i}>
-          <span className="roadmap-day__bullet" />
-          {task}
+function Roadmap({ days }) {
+  return (
+    <ol className="roadmap">
+      {days.map((day) => (
+        <li key={day.day}>
+          <span className="badge">Day {day.day}</span>
+          <div>
+            <h3>{day.focus}</h3>
+            <ul>{(day.tasks ?? []).map((task, index) => <li key={index}>{task}</li>)}</ul>
+          </div>
         </li>
       ))}
-    </ul>
-  </div>
-);
+    </ol>
+  );
+}
 
-// ── Main Component ────────────────────────────────────────────────────────────
-const Interview = () => {
-  const [activeNav, setActiveNav] = useState("technical");
-  const { report, getReportById, loading, getResumePdf,getAllReports } = useInterview();
-  const { interviewId } = useParams();
+function InterviewPlan({ report, interviewId }) {
+  const [activeSection, setActiveSection] = useState(sections[0]);
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState("");
+  const title = report.title || "Untitled position";
+  const content = {
+    technical: report.technicalQuestions ?? [],
+    behavioral: report.behavioralQuestions ?? [],
+    roadmap: report.preparationPlan ?? [],
+  };
+  const entries = content[activeSection.id];
+  const isRoadmap = activeSection.id === "roadmap";
+  const gaps = report.skillGaps ?? [];
 
-
-  if (loading || !report) {
-    return (
-      <main className="loading-screen">
-        <h1>Loading your interview plan...</h1>
-      </main>
-    );
+  async function handleDownload() {
+    setDownloading(true);
+    setDownloadError("");
+    try {
+      await downloadResume(interviewId);
+    } catch {
+      setDownloadError("The resume could not be downloaded. Try again.");
+    } finally {
+      setDownloading(false);
+    }
   }
 
-
-  const scoreColor =
-    report.matchScore >= 80
-      ? "score--high"
-      : report.matchScore >= 60
-        ? "score--mid"
-        : "score--low";
-
   return (
-    <div className="interview-page">
-      <div className="interview-layout">
-        {/* ── Left Nav ── */}
-        <nav className="interview-nav">
-          <div className="nav-content">
-            <p className="interview-nav__label">Sections</p>
-            {NAV_ITEMS.map((item) => (
-              <button
-                key={item.id}
-                className={`interview-nav__item ${activeNav === item.id ? "interview-nav__item--active" : ""}`}
-                onClick={() => setActiveNav(item.id)}
-              >
-                <span className="interview-nav__icon">{item.icon}</span>
-                {item.label}
+    <>
+      <header className="report-header">
+        <div>
+          <p className="hero-label"><Icon name="file" size={16} /> Interview plan</p>
+          <h1>{title}</h1>
+        </div>
+        <button type="button" className="button button--secondary" onClick={handleDownload} disabled={downloading}>
+          {downloading ? <span className="spinner" aria-hidden="true" /> : <Icon name="download" size={18} />}
+          {downloading ? "Preparing PDF…" : "Download resume"}
+        </button>
+      </header>
+      {downloadError && <Status error>{downloadError}</Status>}
+
+      <div className="report-grid">
+        <section className="surface practice-panel" aria-labelledby="practice-title">
+          <div className="practice-nav" role="group" aria-label="Practice section">
+            {sections.map((section) => (
+              <button key={section.id} type="button" aria-pressed={activeSection.id === section.id}
+                onClick={() => setActiveSection(section)}>
+                <Icon name={section.icon} size={18} /> {section.label}
               </button>
             ))}
           </div>
-          <button
-            onClick={() => {
-              getResumePdf(interviewId);
-            }}
-            className="button primary-button"
-          >
-            <svg
-              height={"0.8rem"}
-              style={{ marginRight: "0.8rem" }}
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 24 24"
-              fill="currentColor"
-            >
-              <path d="M10.6144 17.7956 11.492 15.7854C12.2731 13.9966 13.6789 12.5726 15.4325 11.7942L17.8482 10.7219C18.6162 10.381 18.6162 9.26368 17.8482 8.92277L15.5079 7.88394C13.7092 7.08552 12.2782 5.60881 11.5105 3.75894L10.6215 1.61673C10.2916.821765 9.19319.821767 8.8633 1.61673L7.97427 3.75892C7.20657 5.60881 5.77553 7.08552 3.97685 7.88394L1.63658 8.92277C.868537 9.26368.868536 10.381 1.63658 10.7219L4.0523 11.7942C5.80589 12.5726 7.21171 13.9966 7.99275 15.7854L8.8704 17.7956C9.20776 18.5682 10.277 18.5682 10.6144 17.7956ZM19.4014 22.6899 19.6482 22.1242C20.0882 21.1156 20.8807 20.3125 21.8695 19.8732L22.6299 19.5353C23.0412 19.3526 23.0412 18.7549 22.6299 18.5722L21.9121 18.2532C20.8978 17.8026 20.0911 16.9698 19.6586 15.9269L19.4052 15.3156C19.2285 14.8896 18.6395 14.8896 18.4628 15.3156L18.2094 15.9269C17.777 16.9698 16.9703 17.8026 15.956 18.2532L15.2381 18.5722C14.8269 18.7549 14.8269 19.3526 15.2381 19.5353L15.9985 19.8732C16.9874 20.3125 17.7798 21.1156 18.2198 22.1242L18.4667 22.6899C18.6473 23.104 19.2207 23.104 19.4014 22.6899Z"></path>
-            </svg>
-            Download Resume
-          </button>
-        </nav>
-
-        <div className="interview-divider" />
-
-        {/* ── Center Content ── */}
-        <main className="interview-content">
-          {activeNav === "technical" && (
-            <section>
-              <div className="content-header">
-                <h2>Technical Questions</h2>
-                <span className="content-header__count">
-                  {report.technicalQuestions.length} questions
-                </span>
-              </div>
-              <div className="q-list">
-                {report.technicalQuestions.map((q, i) => (
-                  <QuestionCard key={i} item={q} index={i} />
-                ))}
-              </div>
-            </section>
-          )}
-
-          {activeNav === "behavioral" && (
-            <section>
-              <div className="content-header">
-                <h2>Behavioral Questions</h2>
-                <span className="content-header__count">
-                  {report.behavioralQuestions.length} questions
-                </span>
-              </div>
-              <div className="q-list">
-                {report.behavioralQuestions.map((q, i) => (
-                  <QuestionCard key={i} item={q} index={i} />
-                ))}
-              </div>
-            </section>
-          )}
-
-          {activeNav === "roadmap" && (
-            <section>
-              <div className="content-header">
-                <h2>Preparation Road Map</h2>
-                <span className="content-header__count">
-                  {report.preparationPlan.length}-day plan
-                </span>
-              </div>
-              <div className="roadmap-list">
-                {report.preparationPlan.map((day) => (
-                  <RoadMapDay key={day.day} day={day} />
-                ))}
-              </div>
-            </section>
-          )}
-        </main>
-
-        <div className="interview-divider" />
-
-        {/* ── Right Sidebar ── */}
-        <aside className="interview-sidebar">
-          {/* Match Score */}
-          <div className="match-score">
-            <p className="match-score__label">Match Score</p>
-            <div className={`match-score__ring ${scoreColor}`}>
-              <span className="match-score__value">{report.matchScore}</span>
-              <span className="match-score__pct">%</span>
+          <div className="practice-content">
+            <div className="section-heading">
+              <h2 id="practice-title">{activeSection.label}</h2>
+              <span className="badge">{entries.length} {isRoadmap
+                ? (entries.length === 1 ? "day" : "days")
+                : (entries.length === 1 ? "question" : "questions")}</span>
             </div>
-            <p className="match-score__sub">Strong match for this role</p>
+            {entries.length === 0 ? <p className="muted">This section has no entries.</p> : isRoadmap ? (
+              <Roadmap days={entries} />
+            ) : (
+              <div className="question-list" key={activeSection.id}>
+                {entries.map((item, index) => <QuestionCard key={index} item={item} index={index} />)}
+              </div>
+            )}
           </div>
+        </section>
 
-          <div className="sidebar-divider" />
-
-          {/* Skill Gaps */}
-          <div className="skill-gaps">
-            <p className="skill-gaps__label">Skill Gaps</p>
-            <div className="skill-gaps__list">
-              {report.skillGaps.map((gap, i) => (
-                <span
-                  key={i}
-                  className={`skill-tag skill-tag--${gap.severity}`}
-                >
-                  {gap.skill}
-                </span>
-              ))}
+        <aside className="report-insights" aria-label="Role analysis">
+          <section className="surface insight-card" aria-labelledby="match-title">
+            <div className="panel-heading">
+              <span className="icon-tile"><Icon name="target" /></span>
+              <h2 id="match-title">Match score</h2>
             </div>
-          </div>
+            <Score chart value={report.matchScore} />
+            <p className="muted insight-caption">How closely your profile aligns with the role.</p>
+          </section>
+          <section className="surface insight-card" aria-labelledby="gaps-title">
+            <div className="panel-heading">
+              <span className="icon-tile"><Icon name="route" /></span>
+              <h2 id="gaps-title">Skill gaps</h2>
+            </div>
+            {gaps.length ? (
+              <ul className="skills-list">
+                {gaps.map((gap, index) => (
+                  <li key={index}>
+                    <span>{gap.skill}</span>
+                    {gap.severity && <span className={`badge severity severity--${gap.severity}`}>{gap.severity}</span>}
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="muted">No skill gaps were listed.</p>}
+          </section>
         </aside>
       </div>
-    </div>
+    </>
   );
-};
+}
 
-export default Interview;
+export default function Interview() {
+  const { interviewId } = useParams();
+  const { report, loading, error, retry } = useInterview();
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    document.getElementById("main-content")?.focus({ preventScroll: true });
+  }, [interviewId]);
+
+  return (
+    <Workspace>
+      <main id="main-content" className="page-content report-page" tabIndex={-1}>
+        <Link to="/saved-plans" className="back-link"><Icon name="back" size={18} /> Saved plans</Link>
+        {loading ? <div className="surface state-panel"><Status>Loading your interview plan…</Status></div>
+          : !report ? (
+            <div className="surface state-panel">
+              <h1>Interview plan unavailable</h1>
+              <Status error>{error?.status === 404 ? "This plan could not be found." : "The plan could not be loaded."}</Status>
+              <button className="button button--secondary" type="button" onClick={retry}>Try again</button>
+            </div>
+          ) : <InterviewPlan key={interviewId} report={report} interviewId={interviewId} />}
+      </main>
+    </Workspace>
+  );
+}

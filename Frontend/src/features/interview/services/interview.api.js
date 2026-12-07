@@ -1,63 +1,60 @@
-import axios from "axios";
+import { request } from "../../../services/api.js";
 
-const api = axios.create({
-  baseURL: "http://localhost:3000",
-  withCredentials: true,
-});
+const interviewPath = "/api/v1/interview";
 
-export const generateInterviewReport = async ({
-  jobDescription,
-  resume,
-  selfDescription,
-}) => {
-  try {
-    const formData = new FormData();
-    formData.append("jobDescription", jobDescription);
-    formData.append("selfDescription", selfDescription);
-    formData.append("resume", resume);
+export async function generateInterviewReport({ jobDescription, resume, selfDescription }) {
+  const body = new FormData();
+  body.append("jobDescription", jobDescription);
+  body.append("selfDescription", selfDescription);
+  if (resume) body.append("resume", resume);
 
-    const response = await api.post("/api/v1/interview/", formData, {
-      headers: {
-        "Content-Type": "multipart/form-data",
-      },
-    });
+  const response = await request(`${interviewPath}/`, { method: "POST", body });
+  return response.json();
+}
 
-    return response.data;
-  } catch (error) {
-    console.log(error);
-  }
-};
+export async function getAllInterviewReports(signal) {
+  const response = await request(`${interviewPath}/reports`, { signal });
+  return response.json();
+}
 
-export const getAllInterviewReports = async () => {
-  try {
-    const response = await api.get("/api/v1/interview/reports");
-    return response.data;
-  } catch (error) {
-    console.log(error);
-  }
-};
+export async function getInterviewReportById(interviewId, signal) {
+  const response = await request(`${interviewPath}/reports/${interviewId}`, { signal });
+  return response.json();
+}
 
-export const getInterviewReportById = async (interviewId) => {
-  try {
-    const response = await api.get(`/api/v1/interview/reports/${interviewId}`);
-    return response;
-  } catch (error) {
-    console.log(error);
-  }
-};
+export async function renameInterviewReport(interviewId, title) {
+  const response = await request(`${interviewPath}/reports/${encodeURIComponent(interviewId)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ title }),
+  });
+  return response.json();
+}
 
-export const generateResumePdf = async ({ interviewReportId }) => {
-  try {
-    const response = await api.post(
-      `/api/v1/interview/resume/pdf/${interviewReportId}`,
-      null,
-      {
-        responseType: "blob",
-      },
-    );
+export async function deleteInterviewReport(interviewId) {
+  await request(`${interviewPath}/reports/${encodeURIComponent(interviewId)}`, { method: "DELETE" });
+}
 
-    return response.data;
-  } catch (error) {
-    console.log(error);
-  }
-};
+export async function generateResumePdf({ interviewReportId }) {
+  const response = await request(`${interviewPath}/resume/pdf/${interviewReportId}`, { method: "POST" });
+  return response.blob();
+}
+
+const downloadsPath = `${interviewPath}/resume/downloads`;
+
+export async function getDownloadedResumes(signal) {
+  const response = await request(downloadsPath, { signal });
+  const { resumes } = await response.json();
+  return resumes;
+}
+
+export async function getDownloadedResume(id, signal) {
+  const response = await request(`${downloadsPath}/${encodeURIComponent(id)}`, { signal });
+  const { resume } = await response.json();
+  return resume;
+}
+
+export async function getDownloadedResumePdf(id, signal) {
+  const response = await request(`${downloadsPath}/${encodeURIComponent(id)}?format=pdf`, { signal });
+  return response.blob();
+}
