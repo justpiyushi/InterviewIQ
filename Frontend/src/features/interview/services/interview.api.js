@@ -35,6 +35,66 @@ export async function deleteInterviewReport(interviewId) {
   await request(`${interviewPath}/reports/${encodeURIComponent(interviewId)}`, { method: "DELETE" });
 }
 
+export async function setInterviewReportPin(interviewId, pinned) {
+  const response = await request(`${interviewPath}/reports/${encodeURIComponent(interviewId)}/pin`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ pinned }),
+  });
+  return response.json();
+}
+
+export async function setPreparationTaskCompletion(interviewId, task) {
+  const response = await request(`${interviewPath}/reports/${encodeURIComponent(interviewId)}/roadmap`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(task),
+  });
+  return response.json();
+}
+
+export async function getInterviewPlanPdf(interviewId) {
+  const response = await request(`${interviewPath}/reports/${encodeURIComponent(interviewId)}/pdf`);
+  return response.blob();
+}
+
+export async function getPracticeSession(interviewId, signal) {
+  const response = await request(`${interviewPath}/reports/${encodeURIComponent(interviewId)}/practice`, { signal });
+  return response.json();
+}
+
+export async function savePracticeAttempt(interviewId, attempt) {
+  const response = await request(`${interviewPath}/reports/${encodeURIComponent(interviewId)}/practice`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(attempt),
+  });
+  return response.json();
+}
+
+function resumeMatchPath(interviewId) {
+  return `${interviewPath}/reports/${encodeURIComponent(interviewId)}/resume-match`;
+}
+
+export async function getResumeMatch(interviewId, signal) {
+  const response = await request(resumeMatchPath(interviewId), { signal });
+  return response.json();
+}
+
+export async function createResumeMatch(interviewId) {
+  const response = await request(resumeMatchPath(interviewId), { method: "POST" });
+  return response.json();
+}
+
+export async function saveResumeMatchExample(interviewId, requirementId, example) {
+  const response = await request(`${resumeMatchPath(interviewId)}/${encodeURIComponent(requirementId)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ example }),
+  });
+  return response.json();
+}
+
 export async function generateResumePdf({ interviewReportId }) {
   const response = await request(`${interviewPath}/resume/pdf/${interviewReportId}`, { method: "POST" });
   return response.blob();

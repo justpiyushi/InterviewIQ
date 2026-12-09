@@ -7,6 +7,7 @@ import {
   generateInterviewReport,
   generateResumePDF,
 } from "../services/ai.service.js";
+import { generateInterviewPlanPdf } from "../services/interviewPlanPdf.service.js";
 
 const resumeFields = "_id interviewId title filename downloadedAt";
 
@@ -89,9 +90,9 @@ export const getAllInterviewReportsByUser = async (req, res) => {
   try {
     const userId = req.user._id;
     const interviewReports = await InterviewReport.find({ user: userId })
-      .sort({ createdAt: -1 })
+      .sort({ pinnedAt: -1, createdAt: -1, _id: -1 })
       .select(
-        "-resume -selfDescription -jobDescription -__v -technicalQuestions -behavioralQuestions -skillGaps -preparationPlan",
+        "-resume -selfDescription -jobDescription -__v -technicalQuestions -behavioralQuestions -skillGaps -preparationPlan -completedPreparationTasks",
       );
 
     return res.status(200).json({
@@ -134,6 +135,60 @@ export const deleteInterviewReport = async (req, res) => {
   return res.sendStatus(204);
 };
 
+export const setInterviewReportPin = async (req, res) => {
+  const { interviewId } = req.params;
+  if (!isObjectIdOrHexString(interviewId)) return res.status(404).json({ message: "Interview report not found." });
+
+  const pinned = req.body?.pinned;
+  if (typeof pinned !== "boolean") return res.status(400).json({ message: "Choose whether to pin the plan." });
+
+  const interviewReport = await InterviewReport.findOneAndUpdate(
+    { _id: interviewId, user: req.user._id },
+    [{ $set: { pinnedAt: pinned ? { $ifNull: ["$pinnedAt", "$$NOW"] } : "$$REMOVE" } }],
+    { updatePipeline: true, returnDocument: "after" },
+  ).select("pinnedAt");
+
+  if (!interviewReport) return res.status(404).json({ message: "Interview report not found." });
+  return res.json({ pinnedAt: interviewReport.pinnedAt ?? null });
+};
+
+export const setPreparationTaskCompletion = async (req, res) => {
+  const { interviewId } = req.params;
+  if (!isObjectIdOrHexString(interviewId)) return res.status(404).json({ message: "Roadmap task not found." });
+
+  const { dayIndex, taskIndex, completed } = req.body ?? {};
+  if (!Number.isSafeInteger(dayIndex) || dayIndex < 0
+    || !Number.isSafeInteger(taskIndex) || taskIndex < 0 || typeof completed !== "boolean") {
+    return res.status(400).json({ message: "Choose a valid roadmap task and completion state." });
+  }
+
+  const key = `${dayIndex}:${taskIndex}`;
+  const result = await InterviewReport.updateOne(
+    { _id: interviewId, user: req.user._id, [`preparationPlan.${dayIndex}.tasks.${taskIndex}`]: { $exists: true } },
+    completed ? { $addToSet: { completedPreparationTasks: key } } : { $pull: { completedPreparationTasks: key } },
+  );
+  if (!result.matchedCount) return res.status(404).json({ message: "Roadmap task not found." });
+  return res.json({ key, completed });
+};
+
+export const downloadInterviewPlanPdf = async (req, res) => {
+  const { interviewId } = req.params;
+  if (!isObjectIdOrHexString(interviewId)) return res.status(404).json({ message: "Interview report not found." });
+
+  try {
+    const report = await InterviewReport.findOne({ _id: interviewId, user: req.user._id })
+      .select("title matchScore createdAt technicalQuestions behavioralQuestions skillGaps preparationPlan")
+      .lean();
+    if (!report) return res.status(404).json({ message: "Interview report not found." });
+
+    const pdf = await generateInterviewPlanPdf(report);
+    return sendPdf(res, `interview-plan_${interviewId}.pdf`, Buffer.from(pdf), "attachment");
+  } catch (error) {
+    console.error(error);
+    return res.status(500).json({ message: "The interview plan PDF could not be generated." });
+  }
+};
+
 /**
  * @description Controller to generate resume PDF based on user self description, resume and job description
  */
@@ -143,7 +198,7 @@ export const generateResumePdf = async (req, res) => {
 
   try {
     const interviewReport = isObjectIdOrHexString(interviewReportId)
-      ? await InterviewReport.findOne({ _id: interviewReportId, user: req.user._id })
+      ? await InterviewReport.findOne({ _id: interviewReportId, user: req.user._id }).select("resume selfDescription jobDescription title resumeMatch")
       : null;
 
     if (!interviewReport)
@@ -152,10 +207,14 @@ export const generateResumePdf = async (req, res) => {
       });
 
     const { _id, resume, jobDescription, selfDescription, title } = interviewReport;
+    const experienceExamples = (interviewReport.resumeMatch ?? [])
+      .filter(({ example }) => example)
+      .map(({ requirement, example }) => ({ requirement, example }));
     const pdfBuffer = await generateResumePDF({
       resume,
       selfDescription,
       jobDescription,
+      experienceExamples,
     });
 
     if (!pdfBuffer?.length) {
@@ -165,14 +224,14 @@ export const generateResumePdf = async (req, res) => {
     const pdf = Buffer.from(pdfBuffer);
     const filename = `resume_${_id}.pdf`;
     await DownloadedResume.create({ user: req.user._id, interviewId: _id, title, filename, pdf });
-    return sendResumePdf(res, filename, pdf, "attachment");
+    return sendPdf(res, filename, pdf, "attachment");
   } catch (error) {
     console.error(error);
     return res.status(500).json({ message: "The resume PDF could not be saved." });
   }
 };
 
-function sendResumePdf(res, filename, pdf, disposition) {
+function sendPdf(res, filename, pdf, disposition) {
   return res
     .set("Cache-Control", "private, no-store")
     .set("Content-Disposition", `${disposition}; filename="${filename}"`)
@@ -198,7 +257,7 @@ export const getDownloadedResume = async (req, res) => {
     : null;
 
   if (!resume) return res.status(404).json({ message: "Saved resume not found." });
-  if (includePdf) return sendResumePdf(res, resume.filename, resume.pdf, "inline");
+  if (includePdf) return sendPdf(res, resume.filename, resume.pdf, "inline");
 
   return res.set("Cache-Control", "private, no-store").json({ resume });
 };

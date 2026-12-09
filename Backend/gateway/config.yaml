@@ -1,0 +1,22 @@
+model_list:
+  - model_name: interviewiq
+    litellm_params:
+      model: gemini/gemini-3.6-flash
+      api_key: os.environ/GEMINI_API_KEY
+  - model_name: interviewiq-groq
+    litellm_params:
+      model: groq/openai/gpt-oss-120b
+      api_key: os.environ/GROQ_API_KEY
+
+router_settings:
+  timeout: 55
+  num_retries: 0
+  fallbacks:
+    - interviewiq: [interviewiq-groq]
+
+litellm_settings:
+  turn_off_message_logging: true
+  redact_user_api_key_info: true
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY

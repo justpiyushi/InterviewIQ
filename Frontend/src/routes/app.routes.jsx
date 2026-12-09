@@ -4,10 +4,13 @@ import Register from "../features/auth/pages/Register";
 import Protected from "../features/auth/components/Protected";
 import Home from "../features/interview/pages/Home";
 import Interview from "../features/interview/pages/Interview";
+import PracticePage from "../features/interview/pages/PracticePage";
 import SavedPlansPage from "../features/interview/pages/SavedPlansPage";
 import DownloadsPage from "../features/interview/pages/DownloadsPage";
 import ResumePreviewPage from "../features/interview/pages/ResumePreviewPage";
+import ResumeMatchPage from "../features/interview/pages/ResumeMatchPage";
 import LegacyLibraryRedirect from "./LegacyLibraryRedirect.jsx";
+import NotFound from "./NotFound.jsx";
 
 export const router = createBrowserRouter([
   {
@@ -49,5 +52,17 @@ export const router = createBrowserRouter([
   {
     path: "/interview/:interviewId",
     element: <Protected><Interview/></Protected>,
+  },
+  {
+    path: "/interview/:interviewId/practice",
+    element: <Protected><PracticePage /></Protected>,
+  },
+  {
+    path: "/interview/:interviewId/resume-match",
+    element: <Protected><ResumeMatchPage /></Protected>,
+  },
+  {
+    path: "*",
+    element: <NotFound />,
   },
 ]);

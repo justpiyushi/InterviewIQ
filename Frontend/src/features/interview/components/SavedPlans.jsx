@@ -5,12 +5,18 @@ import Status from "../../../components/Status.jsx";
 import Score from "./Score.jsx";
 import PlanActions from "./PlanActions.jsx";
 import PlanActionDialog from "./PlanActionDialog.jsx";
+import { getInterviewPlanPdf } from "../services/interview.api.js";
+import { downloadPdf } from "../services/resumeFiles.js";
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
-export default function SavedPlans({ reports, loading, error, retry, renameReport, deleteReport }) {
+export default function SavedPlans({ reports, loading, error, retry, renameReport, deleteReport, setReportPin }) {
   const [selection, setSelection] = useState(null);
   const [notice, setNotice] = useState("");
+  const [downloading, setDownloading] = useState([]);
+  const [downloadError, setDownloadError] = useState("");
+  const [pinning, setPinning] = useState([]);
+  const [pinError, setPinError] = useState("");
   const sectionRef = useRef(null);
 
   function closeDialog() {
@@ -31,10 +37,52 @@ export default function SavedPlans({ reports, loading, error, retry, renameRepor
     }
   }
 
+  async function downloadPlan(id, title) {
+    setDownloading((plans) => [...plans, id]);
+    setDownloadError("");
+    try {
+      const pdf = await getInterviewPlanPdf(id);
+      downloadPdf(pdf, `interview-plan_${id}.pdf`);
+      setNotice(`PDF download started for ${title}.`);
+    } catch (error) {
+      setDownloadError(error?.status === 404
+        ? "This plan is no longer available to download."
+        : "The interview plan PDF could not be downloaded. Try again.");
+    } finally {
+      setDownloading((plans) => plans.filter((plan) => plan !== id));
+    }
+  }
+
+  async function togglePin(report, title, trigger) {
+    const id = report._id;
+    if (pinning.includes(id)) return;
+    const pinned = !report.pinnedAt;
+    const hadFocus = document.activeElement === trigger;
+    setPinning((plans) => [...plans, id]);
+    setPinError("");
+    setNotice("");
+
+    try {
+      await setReportPin(id, pinned);
+      setNotice(pinned ? `${title} pinned.` : `${title} unpinned.`);
+      if (hadFocus) {
+        window.requestAnimationFrame(() => {
+          if (trigger.isConnected && document.activeElement === document.body) trigger.focus();
+        });
+      }
+    } catch {
+      setPinError(pinned ? "The plan could not be pinned. Try again." : "The plan could not be unpinned. Try again.");
+    } finally {
+      setPinning((plans) => plans.filter((plan) => plan !== id));
+    }
+  }
+
   return (
     <section id="saved-plans" className="saved-plans" aria-labelledby="library-title" tabIndex={-1} ref={sectionRef}>
       {!loading && !error && <span className="badge library-count">{reports.length} {reports.length === 1 ? "plan" : "plans"}</span>}
       <span className="sr-only" role="status">{notice}</span>
+      {downloadError && <Status error>{downloadError}</Status>}
+      {pinError && <Status error>{pinError}</Status>}
       <div className="surface saved-plans__surface">
         {loading ? <Status>Loading saved plans…</Status> : error ? (
           <div className="state-panel">
@@ -56,6 +104,8 @@ export default function SavedPlans({ reports, loading, error, retry, renameRepor
                 const date = new Date(report.createdAt);
                 const created = Number.isNaN(date.valueOf()) ? "Unavailable" : dateFormat.format(date);
                 const title = report.title || "Untitled position";
+                const pinned = Boolean(report.pinnedAt);
+                const changingPin = pinning.includes(report._id);
                 return (
                   <tr key={report._id}>
                     <th scope="row">
@@ -69,10 +119,22 @@ export default function SavedPlans({ reports, loading, error, retry, renameRepor
                     <td>{created}</td>
                     <td><Score value={report.matchScore} /></td>
                     <td className="plans-table__actions">
-                      <PlanActions title={title} onAction={(action, trigger) => {
-                        setNotice("");
-                        setSelection({ id: report._id, action, title, trigger });
-                      }} />
+                      <div className="plans-table__action-buttons">
+                        <button type="button" className="icon-button plans-table__pin"
+                          aria-label={`Pin ${title}`} title={pinned ? "Unpin plan" : "Pin to top"}
+                          aria-pressed={pinned} aria-disabled={changingPin}
+                          onClick={(event) => togglePin(report, title, event.currentTarget)}>
+                          {changingPin ? <span className="spinner" aria-hidden="true" /> : <Icon name="pin" size={19} />}
+                        </button>
+                        <PlanActions title={title} downloading={downloading.includes(report._id)} onAction={(action, trigger) => {
+                          setNotice("");
+                          if (action === "download") {
+                            downloadPlan(report._id, title);
+                            return;
+                          }
+                          setSelection({ id: report._id, action, title, trigger });
+                        }} />
+                      </div>
                     </td>
                   </tr>
                 );

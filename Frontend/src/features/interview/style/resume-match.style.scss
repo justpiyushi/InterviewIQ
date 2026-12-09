@@ -1,0 +1,43 @@
+.match-plan-title { color: var(--muted); font-weight: 750; overflow-wrap: anywhere; }
+.match-overview, .match-list, .match-requirement { display: grid; gap: var(--space-3); min-width: 0; }
+.match-overview p, .match-revision p { margin-top: var(--space-1); }
+.match-overview__counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.match-list { grid-template-columns: minmax(0, 1fr); }
+.match-requirement { padding: var(--space-4); overflow-wrap: anywhere; align-content: start; }
+.match-requirement h3 { flex: 1 1 12rem; min-width: 0; line-height: 1.4; }
+.match-status--supported { background: var(--success-bg); color: var(--success); }
+.match-status--unclear { background: var(--warning-bg); color: var(--warning); }
+.match-status--missing { background: var(--danger-bg); color: var(--danger); }
+.match-evidence {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border-inline-start: 3px solid var(--accent);
+  border-radius: var(--radius-control);
+  background: var(--soft);
+  color: var(--muted);
+  font-size: .875rem;
+}
+.match-evidence :is(h4, blockquote) { margin: 0; }
+.match-evidence h4 { color: var(--ink); font-size: .8125rem; }
+.match-example { border-top: 1px solid var(--line); }
+.match-example summary { display: flex; align-items: center; gap: var(--space-2); min-height: 44px; color: var(--accent); font-weight: 750; cursor: pointer; list-style: none; }
+.match-example summary::-webkit-details-marker { display: none; }
+.match-example__chevron { margin-inline-start: auto; transition: transform var(--motion); }
+.match-example[open] .match-example__chevron { transform: rotate(180deg); }
+.match-example form { display: grid; gap: var(--space-2); }
+.match-example form p { font-size: .8125rem; }
+.match-example__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.match-revision { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-4); }
+.match-revision .status { flex-basis: 100%; }
+
+@media (min-width: 720px) {
+  .match-requirement, .match-revision { padding: var(--space-6); }
+}

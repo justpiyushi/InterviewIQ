@@ -3,6 +3,10 @@ import { useParams } from "react-router";
 import * as interviewAPI from "../services/interview.api.js";
 import { downloadPdf } from "../services/resumeFiles.js";
 
+function dateRank(value) {
+  return Date.parse(value) || 0;
+}
+
 export function useInterview() {
   const { interviewId } = useParams();
   const [attempt, setAttempt] = useState(0);
@@ -47,6 +51,17 @@ export function useInterview() {
     updateReports((reports) => reports.filter((report) => report._id !== reportId));
   }
 
+  async function setReportPin(reportId, pinned) {
+    const { pinnedAt } = await interviewAPI.setInterviewReportPin(reportId, pinned);
+    updateReports((reports) => reports
+      .map((report) => report._id === reportId ? { ...report, pinnedAt } : report)
+      .sort((first, second) =>
+        dateRank(second.pinnedAt) - dateRank(first.pinnedAt)
+        || dateRank(second.createdAt) - dateRank(first.createdAt)
+        || second._id.localeCompare(first._id),
+      ));
+  }
+
   return {
     loading: !current,
     error: current?.error,
@@ -54,6 +69,7 @@ export function useInterview() {
     reports: current?.data?.interviewReports ?? [],
     renameReport,
     deleteReport,
+    setReportPin,
     retry: () => setAttempt((previous) => previous + 1),
   };
 }

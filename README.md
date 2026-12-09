@@ -1,263 +1,131 @@
-<div align="center">
+# InterviewIQ
 
-# 🚀 InterviewIQ
+InterviewIQ helps candidates prepare for a specific role. Upload a PDF resume and paste a job description to get a practice plan with technical and behavioral questions, model answers, a role match score, skill gaps, and a day-by-day roadmap.
 
-### AI-Powered Interview Preparation Platform
+## What you can do
 
-**InterviewIQ** leverages **Google Gemini AI** to analyze resumes, understand job descriptions, and generate personalized interview reports to help candidates prepare for technical interviews.
+- **Overview** builds an interview plan from a resume, a job description, and optional context.
+- **Saved plans** lets you revisit reports, rename them, or delete them.
+- **Downloads** lets you preview and re-download tailored resume PDFs. New PDFs are saved to your account in MongoDB. Older copies saved only in the browser remain available on that device.
+- **Appearance** offers System, Light, and Dark modes and remembers your choice in the browser.
 
-<p>
-  <img src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white" />
-  <img src="https://img.shields.io/badge/Vite-7-646CFF?logo=vite&logoColor=white" />
-  <img src="https://img.shields.io/badge/Node.js-Express-339933?logo=node.js&logoColor=white" />
-  <img src="https://img.shields.io/badge/MongoDB-Database-47A248?logo=mongodb&logoColor=white" />
-  <img src="https://img.shields.io/badge/Google-Gemini-4285F4?logo=google&logoColor=white" />
-  <img src="https://img.shields.io/badge/JWT-Authentication-black" />
-</p>
+## Run locally
 
-</div>
+You’ll need Node.js 22.13 or newer in the 22.x series, or Node.js 24.x, plus npm, Python 3.13, MongoDB, and API keys for Gemini and Groq. [MongoDB connection guide](https://www.mongodb.com/docs/manual/connect-to-cluster/) [Gemini API setup](https://ai.google.dev/gemini-api/docs/get-started) [Groq API setup](https://console.groq.com/docs/quickstart)
 
----
-
-# 📖 Overview
-
-InterviewIQ is a full-stack AI-powered web application built using the **MERN Stack** and **Google Gemini AI**.
-
-The platform helps job seekers prepare for interviews by:
-
-* 📄 Analyzing resumes
-* 💼 Understanding job descriptions
-* 🤖 Generating personalized interview reports
-* 📊 Identifying strengths and improvement areas
-
-The application aims to simulate an AI interview coach that provides actionable feedback based on the candidate's profile and target role.
-
----
-
-# ✨ Features
-
-* 📄 Upload resumes in PDF format
-* 🧠 AI-powered resume analysis
-* 💼 Job description matching
-* 🤖 Personalized interview report generation
-* 📊 Candidate strengths & weaknesses analysis
-* 💡 AI-generated improvement suggestions
-* 🔐 Secure JWT authentication
-* 📱 Responsive and modern user interface
-
----
-
-# 🛠 Tech Stack
-
-| Category       | Technologies                           |
-| -------------- | -------------------------------------- |
-| Frontend       | React, React Router, Axios, SCSS, Vite |
-| Backend        | Node.js, Express.js                    |
-| Database       | MongoDB, Mongoose                      |
-| Authentication | JWT                                    |
-| AI             | Google Gemini API                      |
-| Resume Parsing | pdf-parse                              |
-| File Upload    | Multer                                 |
-| Environment    | dotenv                                 |
-
----
-
-# 🏗️ System Architecture
-
-```text
-                 +----------------------+
-                 |     React Client     |
-                 +----------+-----------+
-                            |
-                     REST API Requests
-                            |
-                            ▼
-                 +----------------------+
-                 |   Express Backend    |
-                 +----------+-----------+
-                            |
-            +---------------+----------------+
-            |                                |
-            ▼                                ▼
-      Google Gemini AI                 MongoDB Database
-            |
-            ▼
-  AI Interview Report Generation
-```
-
----
-
-# 📂 Project Structure
-
-```text
-InterviewIQ
-│
-├── Frontend
-│   ├── public
-│   └── src
-│       ├── assets
-│       ├── features
-│       │   ├── auth
-│       │   └── interview
-│       ├── routes
-│       ├── style
-│       ├── App.jsx
-│       └── main.jsx
-│
-├── Backend
-│   ├── controllers
-│   ├── middleware
-│   ├── models
-│   ├── routes
-│   ├── services
-│   └── utils
-│
-└── README.md
-```
-
----
-
-## 🧩 Frontend Architecture
-
-The frontend follows a **feature-based architecture**, where each feature encapsulates its own:
-
-* Components
-* Pages
-* Hooks
-* Services
-* Context
-* Styles
-
-This modular approach improves scalability, maintainability, and separation of concerns, making it easier to extend the application with new features.
-
----
-
-# ⚙️ Installation
-
-## Clone the Repository
+### 1. Set up the backend
 
 ```bash
 git clone https://github.com/justpiyushi/InterviewIQ.git
-
-cd InterviewIQ
+cd InterviewIQ/Backend
+npm ci
 ```
 
----
+Create `Backend/.env` with these settings. Replace the placeholders and keep the file out of version control. Generate the gateway key with `node -p "require('node:crypto').randomBytes(32).toString('hex')"` and add the `sk-` prefix.
 
-## Backend Setup
-
-```bash
-cd Backend
-
-npm install
+```dotenv
+PORT=3000
+MONGODB_URI=mongodb://127.0.0.1:27017
+DB_NAME=interviewiq
+JWT_SECRET=replace-with-a-long-random-secret
+GEMINI_API_KEY=replace-with-your-gemini-api-key
+GROQ_API_KEY=replace-with-your-groq-api-key
+LITELLM_MASTER_KEY=sk-replace-with-a-random-gateway-key
 ```
 
-Create a `.env` file:
+Existing local setups can continue using `GOOGLE_API_KEY` for Gemini.
 
-```env
-PORT=4000
+The server appends `/${DB_NAME}` to `MONGODB_URI`, so use a base URI without a database path, trailing slash, or query string. For Atlas, use the base SRV URI for your cluster. [MongoDB URI formats](https://www.mongodb.com/docs/manual/reference/connection-string-formats/)
 
-MONGO_URI=your_mongodb_uri
+Use port `3000` for local development. The frontend sends API requests to `http://localhost:3000`, while the backend falls back to port `4000` if `PORT` is omitted.
 
-DB_NAME=your_db_name
+### 2. Start LiteLLM and the API
 
-JWT_SECRET=your_jwt_secret
+From `Backend/`, install the pinned gateway in its own Python environment. On Windows, run:
 
-GEMINI_API_KEY=your_gemini_api_key
-
+```powershell
+python -m venv .venv-litellm
+.\.venv-litellm\Scripts\python.exe -m pip install -r gateway/requirements.txt
+npm run gateway
 ```
 
-Start the backend server:
+On macOS and Linux, use `python3 -m venv .venv-litellm` and `.venv-litellm/bin/python -m pip install -r gateway/requirements.txt`, then run `npm run gateway`.
 
-```bash
-npm run dev
-```
+Keep the gateway running on `127.0.0.1:4100`. Open another terminal in `Backend/` and run `npm run dev`.
 
----
+### 3. Start the frontend
 
-## Frontend Setup
+In another terminal, run these commands from the repository root.
 
 ```bash
 cd Frontend
-
-npm install
+npm ci
+npm run dev -- --port 5173 --strictPort
 ```
 
-Create a `.env` file:
+The backend allows credentialed requests from the frontend’s development origin. Use `localhost` in the browser so sign-in uses the expected host. [Open InterviewIQ](http://localhost:5173)
 
-```env
-VITE_API_BASE_URL=http://localhost:5173
+### 4. Create a plan
+
+1. Create an account or sign in.
+2. Paste a job description and upload a PDF resume up to 3 MB. Add optional context if you want the plan to focus on specific experience or topics.
+3. Generate the plan and open its technical questions, behavioral questions, or preparation roadmap.
+4. Use **Download resume** on the plan to generate a tailored PDF. Open **Downloads** to view or retrieve the saved file later.
+
+## How it works
+
+| Layer | Implementation |
+| --- | --- |
+| Frontend | React, React Router, Sass, and Vite |
+| API | Node.js and Express |
+| Authentication | JWT sessions carried in cookies |
+| Storage | MongoDB through Mongoose |
+| AI gateway | LiteLLM with Gemini 3.6 Flash and Groq’s `openai/gpt-oss-120b` fallback |
+| Resume and PDF processing | `pdf-parse`, Multer, and Puppeteer |
+
+The backend sends extracted resume text, the role description, and optional context to LiteLLM. The gateway sends the request to Gemini first and can send the same data to Groq if Gemini fails. The backend stores the extracted text with the generated interview plan. When you download a tailored resume, Puppeteer renders the generated HTML to PDF. MongoDB stores the resulting PDF bytes with the account ID, plan ID, filename, and download timestamp. Deleting a plan leaves its saved PDFs available in Downloads.
+
+```text
+InterviewIQ/
+├── Backend/
+│   ├── index.js
+│   └── src/         # Express routes, controllers, models, and AI services
+└── Frontend/
+    └── src/         # Auth and interview features, workspace components, and routes
 ```
 
-Run the frontend:
+## API reference
 
-```bash
-npm run dev
-```
+All paths are relative to `/api/v1`. Interview routes require the signed-in account’s session cookie.
 
----
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `POST` | `/auth/register`, `/auth/login` | Create an account or sign in |
+| `GET` | `/auth/profile`, `/auth/logout` | Read the current profile or sign out |
+| `POST` | `/interview/` | Create a plan from multipart fields `resume`, `jobDescription`, and optional `selfDescription` |
+| `GET` | `/interview/reports` | List saved plans |
+| `GET`, `PATCH`, `DELETE` | `/interview/reports/:interviewId` | Read, rename with a JSON `title` field, or delete a plan |
+| `POST` | `/interview/resume/pdf/:interviewReportId` | Generate, save, and return a tailored PDF |
+| `GET` | `/interview/resume/downloads` | List account downloads |
+| `GET` | `/interview/resume/downloads/:resumeId` | Read download metadata or retrieve PDF bytes with `?format=pdf` |
 
-# 🚀 Usage
+## Development and troubleshooting
 
-1. Register or Login
-2. Upload your resume (PDF)
-3. Enter the target job description
-4. Generate the AI interview report
-5. Review strengths, weaknesses, and suggestions
-6. Improve your interview preparation
+| Command | Directory | Purpose |
+| --- | --- | --- |
+| `npm run gateway` | `Backend/` | Start the local LiteLLM gateway |
+| `npm run dev` | `Backend/` | Start the API with Nodemon |
+| `npm start` | `Backend/` | Start the API with Node.js |
+| `npm run dev` | `Frontend/` | Start the Vite development server |
+| `npm run lint` | `Frontend/` | Run ESLint |
+| `npm run build` | `Frontend/` | Build static assets into `Frontend/dist/` |
 
----
+- **API requests fail locally.** Check that the backend is running on port `3000` and the frontend is open at `http://localhost:5173`.
+- **AI requests fail.** Check that LiteLLM is listening on port `4100`, both provider keys can access their configured models, and the uploaded file meets the type and size limits.
+- **PDF generation reports that Chrome is missing.** Run `npx puppeteer browsers install` from `Backend/`. [Puppeteer installation guide](https://pptr.dev/guides/installation)
 
-# 🔮 Future Improvements
+## Contributing
 
-* 🎤 AI Voice Interview Simulation
-* 🎥 Live Video Interview Practice
-* 📄 ATS Resume Scoring
-* 🧠 Company-specific Interview Questions
-* 📊 Interview Performance Analytics
-* 🌍 Multi-language Support
-* 📥 Export Reports as PDF
-* 📝 Interview History Dashboard
+Open an issue or pull request with a clear description and steps to verify the change. For changes to the UI, include a screenshot when it helps explain the result.
 
----
-
-# 🤝 Contributing
-
-Contributions are welcome!
-
-```bash
-# Fork the repository
-
-# Create a new branch
-git checkout -b feature-name
-
-# Commit changes
-git commit -m "Add new feature"
-
-# Push changes
-git push origin feature-name
-```
-
-Finally, open a Pull Request.
-
----
-
-# 👨‍💻 Author
-
-**Piyush Kumar**
-
-GitHub: https://github.com/justpiyushi
-
----
-
-# ⭐ Show Your Support
-
-If you found this project useful, consider giving it a ⭐ on GitHub.
-
-It helps others discover the project and motivates future development.
-
----
-
-## 📜 License
-
-This project is licensed under the MIT License.
+Maintained by Piyush Kumar. [GitHub profile](https://github.com/justpiyushi)

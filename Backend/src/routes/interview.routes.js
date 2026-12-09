@@ -2,6 +2,8 @@ import { Router } from "express";
 import authUser from "../middleware/auth.middleware.js";
 import upload from "../middleware/file.middleware.js";
 import * as interviewController from "../controllers/interview.controller.js";
+import { getPracticeSession, submitPracticeAttempt } from "../controllers/practice.controller.js";
+import { createResumeMatch, getResumeMatch, saveResumeMatchExample } from "../controllers/resumeMatch.controller.js";
 
 const interviewRouter = Router();
 
@@ -29,6 +31,14 @@ interviewRouter.get(
 );
 interviewRouter.patch("/reports/:interviewId", authUser, interviewController.renameInterviewReport);
 interviewRouter.delete("/reports/:interviewId", authUser, interviewController.deleteInterviewReport);
+interviewRouter.patch("/reports/:interviewId/pin", authUser, interviewController.setInterviewReportPin);
+interviewRouter.patch("/reports/:interviewId/roadmap", authUser, interviewController.setPreparationTaskCompletion);
+interviewRouter.get("/reports/:interviewId/pdf", authUser, interviewController.downloadInterviewPlanPdf);
+interviewRouter.get("/reports/:interviewId/practice", authUser, getPracticeSession);
+interviewRouter.post("/reports/:interviewId/practice", authUser, submitPracticeAttempt);
+interviewRouter.get("/reports/:interviewId/resume-match", authUser, getResumeMatch);
+interviewRouter.post("/reports/:interviewId/resume-match", authUser, createResumeMatch);
+interviewRouter.patch("/reports/:interviewId/resume-match/:requirementId", authUser, saveResumeMatchExample);
 
 /**
  * @route GET /api/v1/interview/reports

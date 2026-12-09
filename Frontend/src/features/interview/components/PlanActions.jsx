@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import Icon from "../../../components/Icon.jsx";
 
-export default function PlanActions({ title, onAction }) {
+export default function PlanActions({ title, downloading, onAction }) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef(null);
   const triggerRef = useRef(null);
@@ -34,10 +34,14 @@ export default function PlanActions({ title, onAction }) {
     const current = options.indexOf(document.activeElement);
     if (event.key === "Home") options[0].focus();
     else if (event.key === "End") options.at(-1).focus();
-    else options.find((_, index) => index !== current)?.focus();
+    else {
+      const direction = event.key === "ArrowDown" ? 1 : -1;
+      options[(current + direction + options.length) % options.length].focus();
+    }
   }
 
   function choose(action) {
+    if (action === "download") triggerRef.current?.focus();
     setOpen(false);
     onAction(action, triggerRef.current);
   }
@@ -46,20 +50,24 @@ export default function PlanActions({ title, onAction }) {
     <div className="plan-actions" ref={containerRef} onBlur={(event) => {
       if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
     }}>
-      <button ref={triggerRef} type="button" className="icon-button" aria-label={`Actions for ${title}`}
+      <button ref={triggerRef} type="button" className="icon-button"
+        aria-label={downloading ? `Preparing PDF for ${title}` : `Actions for ${title}`} aria-disabled={downloading}
         aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined}
-        onClick={() => setOpen((visible) => !visible)}
+        onClick={() => { if (!downloading) setOpen((visible) => !visible); }}
         onKeyDown={(event) => {
-          if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+          if (!downloading && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
             event.preventDefault();
             setOpen(true);
           }
         }}>
-        <Icon name="more" size={20} />
+        {downloading ? <span className="spinner" aria-hidden="true" /> : <Icon name="more" size={20} />}
       </button>
       {open && (
         <div id={menuId} role="menu" aria-label={`Actions for ${title}`} className="action-menu plan-actions__menu"
           ref={menuRef} onKeyDown={handleMenuKeys}>
+          <button type="button" role="menuitem" tabIndex={-1} className="action-menu__option" onClick={() => choose("download")}>
+            <Icon name="download" size={17} /> Download plan PDF
+          </button>
           <button type="button" role="menuitem" tabIndex={-1} className="action-menu__option" onClick={() => choose("rename")}>
             <Icon name="edit" size={17} /> Rename
           </button>
